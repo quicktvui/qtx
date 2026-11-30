@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 组件用法与 TV 设计规范
+    url: https://qtx.quicktvui.com/
+    about: 参数、事件与页面形态先看文档站；本仓库只收框架问题测试单
