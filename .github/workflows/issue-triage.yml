@@ -1,0 +1,72 @@
+name: AI 测试单自动校验
+on:
+  issues:
+    types: [opened]
+permissions:
+  issues: write
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const body = context.payload.issue.body || ''
+            const title = context.payload.issue.title || ''
+            const m = body.match(/```yaml\s*([\s\S]*?)```/)
+            const yaml = m ? m[1] : ''
+            const lines = yaml.split(String.fromCharCode(10))
+            const has = (k) => lines.some((l) => l.trim().startsWith(k + ':'))
+            const keys = ['schema', 'id', 'title', 'created_at', 'channel', 'environment', 'doc_refs']
+            const sections = [
+              ['## 3. 最小复现代码', '最小复现代码'],
+              ['## 5. 对照实验', '对照实验'],
+              ['## 7. 已排除项', '已排除项'],
+              ['## 10. 建议维护者复验的入口', '建议复验入口'],
+              ['## 11. 处理回执', '处理回执区'],
+            ]
+            const missing = keys.filter((k) => !has(k)).map((k) => '机器摘要字段 `' + k + '`')
+              .concat(sections.filter((s) => !body.includes(s[0])).map((s) => '正文小节「' + s[1] + '」'))
+            if (!title.includes('[QTX-ISSUE][')) missing.push('标题里的 [QTX-ISSUE][<id>] 标记')
+
+            async function ensureLabel(name, color, description) {
+              try {
+                await github.rest.issues.createLabel({ ...context.repo, name, color, description })
+              } catch (e) {
+                if (e.status !== 422) throw e
+              }
+            }
+            for (const d of [
+              ['framework-issue', '7057ff', '框架问题测试单'],
+              ['needs-info', 'd93f0b', '机器摘要或关键证据缺失'],
+              ['triaged', '0e8a16', '已登记认领，等待复现'],
+            ]) await ensureLabel(d[0], d[1], d[2])
+
+            const num = context.issue.number
+            if (missing.length) {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: num, labels: ['framework-issue', 'needs-info'] })
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: num,
+                body: [
+                  '已收到测试单，机器校验发现以下缺项，补齐后收方 AI 才能直接进入复现：',
+                  '',
+                  ...missing.map((x) => '- ' + x),
+                  '',
+                  '模板：https://raw.githubusercontent.com/quicktvui/qtx/main/templates/framework-issue.md',
+                  '判定与排查流程：https://qtx.quicktvui.com/guide/framework-issue-report',
+                  '',
+                  '请不要因此改业务代码，补齐证据即可。',
+                ].join('\n'),
+              })
+            } else {
+              await github.rest.issues.addLabels({ ...context.repo, issue_number: num, labels: ['framework-issue', 'triaged'] })
+              await github.rest.issues.createComment({
+                ...context.repo, issue_number: num,
+                body: [
+                  '机器摘要与关键小节齐全，已登记为 `triaged`。',
+                  '',
+                  '收方 AI 下一步：按第 10 节入口复现 → 在本 Issue 评论里贴 `qtx-framework-issue-reply/v1` 回执（结论 / 根因 / 修复版本 / 给提交方 AI 的复验指令）→ 更新 label。',
+                  '证据不足时改为 `needs-info` 并列出缺项，不要盲改业务代码。',
+                ].join('\n'),
+              })
+            }
