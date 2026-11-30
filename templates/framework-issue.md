@@ -1,9 +1,47 @@
 # QTX 框架问题测试单
 
 > 由 AI 在完成自助排查、确认「疑似框架层问题」后填写。
-> **这份 md 是协议，不是邮件正文**：它既是发方 AI 的输出，也是收方 AI 的输入。默认通道为 <https://github.com/quicktvui/qtx/issues>；换通道（邮箱 / 共享目录）时文件格式不变。**接入方不需要自己填这 11 节**——把[反馈页第 0 节的指令](https://qtx.quicktvui.com/guide/framework-issue-report)交给 AI 助手即可。
+> **这份 md 是协议，不是邮件正文，也不是给人读的说明文**：它既是发方 AI 的输出，也是收方 AI 的输入。
+> 两条交付通道任选：提到 <https://github.com/quicktvui/qtx/issues>，或**把这份 md 文件连同证据一起交给开发者**。换通道不改文件格式。
+> **接入方不需要自己填这 11 节**——把[反馈页第 0 节的指令](https://qtx.quicktvui.com/guide/framework-issue-report)交给 AI 助手即可。
 > 只写可复现的事实与证据；没有证据的字段写「未取得」，不要删除字段。
 > 不要写「已修复」「根因是…」「建议改某行源码」等越权结论；第 11 节由接收方 AI 或维护者填写，提交方不要预填。
+
+## 给 AI 的读写约定（本文件自描述，勿删）
+
+这份 md 是**机器之间交接的协议文件**。生成、解析、回写都按下面几条执行，任何一方 AI 拿到文件都能直接开工：
+
+| 约定 | 发方 AI 生成时 | 收方 AI 读取 / 回写时 |
+| --- | --- | --- |
+| 唯一状态源 | 第一个 `yaml` 代码块填全部机器摘要字段，一个不删 | 先解析这个块，再读正文；不要从标题、表格或散文里猜字段值 |
+| 缺证据 | 写「未取得」，不要留空、不要删字段、不要编造 | 看到「未取得」就列入 `needs-info`，不要据此下结论 |
+| 回执区 | 第 11 节原样留空，不要预填 | 结论写进第 11 节的 `yaml` 与表格，正文证据保持不动 |
+| 格式 | UTF-8 纯 Markdown；不要转 HTML / 富文本 / PDF，不要摘要改写、不要重排字段 | 直接读原文，不要用「总结」替代字段 |
+| 命名与 `id` | `qtx-framework-issue-<日期>.md`；`id` 全局唯一、全生命周期不变 | 用 `id` 去重、关联回执与后续复验 |
+| 附件 | logcat / 构建输出 / 截图按第 6 节登记文件名，与 md 一起交付 | 按登记名找附件，缺附件列入 `needs-info` |
+
+**给发方 AI 的指令（生成文件用，可直接复制）**：
+
+```
+按 https://qtx.quicktvui.com/templates/framework-issue-template.md 生成一份 qtx-framework-issue-<日期>.md：
+1. 完成 6 步排查后逐字段填写，字段一个不删，没有证据写「未取得」；
+2. 第一个 yaml 块填 schema / id / title / created_at / status / reporter / channel / channel_ref / environment / doc_refs / evidence；
+3. channel 写 file；channel_ref 写文件的绝对路径或交付方式（邮件附件 / 共享目录 / 直接发给开发者）；
+4. 第 11 节原样留空；
+5. 保存为 UTF-8 纯 Markdown，连同第 6 节登记的日志 / 截图一起交给开发者；
+6. 在对话里给一段给人看的摘要（现象 / 已排除项 / 最小复现入口 / 文件路径）。
+不要写「已修复」「根因是…」等结论，不要编造字段值，不要把文件转成富文本或摘要。
+```
+
+**给维护侧 AI 的指令（读文件 + 写回执用，可直接复制）**：
+
+```
+读取这份 md：先解析第一个 yaml 块拿到 id / 环境 / 状态 / 证据，再按第 10 节的入口复现。
+证据不足就在第 11 节回执里写 needs-info 并列出缺项，不要盲改业务代码。
+定位完成后把结论写入第 11 节的 yaml 与表格（status / root_cause / fix_version /
+verification / next_action_for_reporter_ai），正文证据保持原样；
+把更新后的文件回传给提交方 AI，它按 next_action_for_reporter_ai 复验后把结果贴回同一文件。
+```
 
 ## 0. 提交信息
 
@@ -16,7 +54,7 @@ title: "<一句话：现象 + 触发条件>"
 created_at: "<YYYY-MM-DD HH:mm>"
 status: "open"                 # open | triaged | needs-info | reproduced | fixed | declined | duplicate
 reporter: "<项目名 / 提交方标识>"
-channel: "<email | shared-path | github-issue>"   # 本次实际投递通道
+channel: "<github-issue | file | email | shared-path>"   # 本次实际投递通道；file = 生成 md 文件交给开发者
 channel_ref: "<邮件主题 / 共享路径 / Issue 编号；未约定写「未指定」>"
 environment:
   npm_package: "@quicktvui/qtx@<version>"
@@ -143,24 +181,36 @@ next_action_for_reporter_ai: "<给提交方 AI 的复验指令>"
 
 ## 投递与闭环（通道可换，格式不变）
 
-**一、协议层（唯一必选）**：保存为 `qtx-framework-issue-<日期>.md`，`id` 全局唯一、且在同一问题的整个生命周期内不变。机器摘要里的 `status` 与 `channel_ref` 用于枚举、认领与去重。换通道不改动文件里的任何字段。
+**一、协议层（唯一必选）**：保存为 `qtx-framework-issue-<日期>.md`，`id` 全局唯一、且在同一问题的整个生命周期内不变。机器摘要里的 `status` / `channel` / `channel_ref` 用于枚举、认领与去重。换通道不改动文件里的任何字段。
 
-**二、通道层（按项目阶段选一个）**
+**二、通道层（任选一个）**
 
 | 通道 | 发方 AI 直接投递 | 收方 AI 直接读取与回写 | 状态 / 去重 | 适用时点 |
 | --- | --- | --- | --- | --- |
-| 邮箱 | 可以：md 作正文原样粘贴或作附件，AI 可直接发信 | 需要人把邮件找出来再交给 AI；邮件里无法回写 | 无 | 仓库未建时的兜底 |
+| **md 文件交付** | 生成 `qtx-framework-issue-<日期>.md` 与附件，直接交给开发者 | 直接读这份 md，把第 11 节回写进同一文件再发回 | 文件内 `id` + `status` | 没有 GitHub 授权 / 内网 / 邮件或 IM 交付；**最通用** |
+| GitHub Issue | 可以：`gh issue create --body-file <本文件>`，或 REST API / 已授权的 GitHub 助手能力 | 可以：读正文与评论、评论写回执、label 改状态 | Issue 编号 + label + state | 默认公开通道 |
 | 共享目录 / 云文档 | 可以：写入文件并更新索引 | 可以：扫索引、认领、把第 11 节回写进同一文件 | 文件内 `status` + 索引 | 内部团队，人工搬运最少 |
-| GitHub Issue | 可以：`gh issue create --body-file <本文件>`，或 REST API / 已授权的 GitHub 连接器 | 可以：`gh issue view --json` 读、评论写回执、label 改状态 | Issue 编号 + label + state 天然状态机 | 仓库建好后的首选，最接近 AI ↔ AI |
+| 邮箱 | 可以：md 作正文原样粘贴或作附件，AI 可直接发信 | 需要人把邮件找出来再交给 AI；邮件里无法回写 | 无 | 只能发邮件时的兜底 |
 
-**三、邮箱投递的硬约定**（富文本会破坏结构，务必遵守）
+**三、通道 B：把 md 文件交给开发者**（无需任何账号或授权）
+
+1. 发方 AI 按[反馈页第 0 节](https://qtx.quicktvui.com/guide/framework-issue-report)的指令生成 md 文件；机器摘要里 `channel` 写 `file`，`channel_ref` 写文件绝对路径或交付方式。
+2. 文件保持 **UTF-8 纯 Markdown 原样**：不要转 HTML / PDF / 富文本，不要摘要改写，不要重排字段；第 11 节原样留空。
+3. 连同第 6 节登记的 logcat 原文、构建输出、截图、最小复现工程**一起交付**（附件或压缩包），不要只把正文粘进聊天窗口。
+4. 同时在对话 / 邮件里给一段给人看的摘要：现象、已排除项、最小复现入口、文件路径。
+5. 维护侧把**这份文件直接交给自己的 AI**（不需要人先整理）：AI 按文件开头的「给 AI 的读写约定」解析第一个 `yaml` 块、按第 10 节入口复现、把结论写进第 11 节，再把更新后的文件发回。
+6. 发方 AI 按第 11 节的 `next_action_for_reporter_ai` 复验，把结果贴回同一文件，闭环收口。
+
+> **为什么对方的 AI 和我们的 AI 都能读懂**：模板开头有「给 AI 的读写约定」自描述块，写明唯一状态源是第一个 `yaml` 块、缺证据写「未取得」、字段不删不重排、第 11 节留空、附件按第 6 节登记；并附两段可直接复制的指令（发方 AI 生成文件 / 维护侧 AI 读文件并写回执）。**AI 拿到文件不需要额外解释，也不需要人转述。**
+
+**四、邮箱投递的硬约定**（富文本会破坏结构，务必遵守）
 
 - 主题固定为 `[QTX-ISSUE][<id>] <title>`，便于收方按标签过滤与去重。
 - 正文只放这份 md 的**原样文本**（不要转 HTML、不要摘要改写）；或正文一句话 + md 作附件。
 - logcat 原文、构建输出、截图、最小复现工程一律作附件，并在第 6 节写清附件名。
 - 回复时引用原主题，把第 11 节回执贴回同一线程。
 
-**四、GitHub 投递与接收**（默认通道：<https://github.com/quicktvui/qtx/issues>，仓库已就绪）
+**五、GitHub 投递与接收**（默认通道：<https://github.com/quicktvui/qtx/issues>，仓库已就绪）
 
 一次授权由人完成，AI 不会自己注册或登录。三条等价路径：
 
@@ -182,7 +232,7 @@ gh issue close <N> --repo quicktvui/qtx
 - 填好的范例见 <https://github.com/quicktvui/qtx/issues/1>（示例数据，非真实缺陷，请勿按缺陷处理）。
 - `id` 放在标题里，配合 label 做去重与状态流转；令牌需具备 Issues 写权限，私有仓库还要求对应读权限。
 
-**五、闭环**
+**六、闭环**
 
 1. 发方 AI 生成 md → 按约定通道投递，并更新机器摘要里的 `channel` / `channel_ref`。
 2. 收方 AI 读机器摘要 → 校验版本与证据齐全 → 把 `status` 改为 `triaged` 认领（避免重复处理）。
@@ -190,4 +240,4 @@ gh issue close <N> --repo quicktvui/qtx
 4. 定位与修复由维护侧完成；第 11 节写结论、修复版本与**给提交方 AI 的复验指令**。
 5. 发方 AI 按复验指令升级版本、重启宿主进程、强制刷新 bundle 后重跑最小复现，把结果贴回同一线程 / 同一文件，闭环才算收口。
 
-**红线**：默认公开通道为 <https://github.com/quicktvui/qtx/issues>；模板以文档站 <https://qtx.quicktvui.com/templates/framework-issue-template.md> 为准（在线可下载），[范例 Issue](https://github.com/quicktvui/qtx/issues/1) 可照抄结构，接入方三步上手见[反馈页第 0 节](https://qtx.quicktvui.com/guide/framework-issue-report)。若项目另有约定渠道，以约定为准，不要编造邮箱、地址或工单系统。报告只写事实、证据与复现入口，不写越权结论，不要贴凭据或内网地址。
+**红线**：默认公开通道为 <https://github.com/quicktvui/qtx/issues>；**没有授权或项目约定走文件通道时，这份 md 文件本身就是交付物**，按第三节交付即可。模板以文档站 <https://qtx.quicktvui.com/templates/framework-issue-template.md> 为准（在线可下载），[范例 Issue](https://github.com/quicktvui/qtx/issues/1) 可照抄结构，接入方两条通道的上手步骤见[反馈页第 0 节](https://qtx.quicktvui.com/guide/framework-issue-report)。若项目另有约定渠道，以约定为准，不要编造邮箱、地址或工单系统。报告只写事实、证据与复现入口，不写越权结论，不要贴凭据或内网地址。
